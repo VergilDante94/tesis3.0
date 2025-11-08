@@ -7,7 +7,6 @@ const jwt = require('jsonwebtoken');
 const app = express();
 const prisma = new PrismaClient();
 const servicioRoutes = require('../backend/routes/servicioRoutes');
-const facturaRoutes = require('../backend/routes/facturaRoutes');
 const tiendaRoutes = require('../backend/routes/tiendaRoutes');
 const notificacionRoutes = require('../backend/routes/notificacionRoutes');
 const dashboardRoutes = require('../backend/routes/dashboardRoutes');
@@ -19,12 +18,6 @@ process.env.SERVER_START_TIME = new Date().toISOString();
 // Middleware
 app.use(express.json());
 
-// Asegurarse de que el directorio de facturas exista
-const facturasDir = path.join(__dirname, '../public/facturas');
-if (!fs.existsSync(facturasDir)) {
-    fs.mkdirSync(facturasDir, { recursive: true });
-}
-
 // Asegurarse de que el directorio de uploads para productos exista
 const uploadsProductosDir = path.join(__dirname, '../public/uploads/productos');
 if (!fs.existsSync(uploadsProductosDir)) {
@@ -33,14 +26,6 @@ if (!fs.existsSync(uploadsProductosDir)) {
 
 // Servir archivos estáticos
 app.use(express.static('public'));
-app.use('/facturas', express.static(facturasDir, {
-    setHeaders: (res, path) => {
-        if (path.endsWith('.pdf')) {
-            res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', 'attachment');
-        }
-    }
-}));
 
 // Middleware para verificar token
 const verificarToken = async (req, res, next) => {
@@ -943,7 +928,8 @@ app.post('/api/usuarios', async (req, res) => {
                     contrasena: hashedPassword,
                     direccion,
                     telefono,
-                    createdBy: decoded.id
+                    createdBy: decoded.id,
+                    updatedAt: new Date()
                 },
                 select: {
                     id: true,
@@ -1327,20 +1313,47 @@ app.delete('/api/usuarios/:id/permanente', async (req, res) => {
 
                 for (const orden of ordenes) {
                     // Eliminar la factura si existe
-                    await prisma.factura.deleteMany({
-                        where: { ordenId: orden.id }
-                    });
+                    // Se ha eliminado la gestión de facturas: antes se borraban facturas relacionadas aquí.
 
                     // Eliminar relaciones orden-servicio
-                    await prisma.ordenServicio.deleteMany({
-                        where: { ordenId: orden.id }
-                    });
+                    try {
+                        await prisma.ordenServicio.deleteMany({
+                            where: { ordenId: orden.id }
+                        });
+                    } catch (error) {
+                        console.warn('Error al eliminar ordenServicio:', error.message);
+                    }
                 }
 
                 // Eliminar órdenes
-                await prisma.orden.deleteMany({
-                    where: { clienteId: cliente.id }
-                });
+                try {
+                    await prisma.orden.deleteMany({
+                        where: { clienteId: cliente.id }
+                    });
+                } catch (error) {
+                    console.warn('Error al eliminar órdenes:', error.message);
+                }
+
+                // Eliminar ventas asociadas al cliente
+                try {
+                    // Primero eliminar detalles de venta
+                    const ventas = await prisma.venta.findMany({
+                        where: { clienteId: cliente.id }
+                    });
+                    
+                    for (const venta of ventas) {
+                        await prisma.detalleventa.deleteMany({
+                            where: { ventaId: venta.id }
+                        });
+                    }
+                    
+                    // Luego eliminar las ventas
+                    await prisma.venta.deleteMany({
+                        where: { clienteId: cliente.id }
+                    });
+                } catch (error) {
+                    console.warn('Error al eliminar ventas:', error.message);
+                }
 
                 // Eliminar cliente
                 await prisma.cliente.delete({
@@ -1629,10 +1642,7 @@ app.delete('/api/ordenes/:id', verificarToken, async (req, res) => {
 
         // Eliminar en una transacción para asegurar consistencia
         await prisma.$transaction(async (tx) => {
-            // 1. Eliminar facturas relacionadas
-            await tx.factura.deleteMany({
-                where: { ordenId: parseInt(id) }
-            });
+      // Gestión de facturas eliminada: no se realizan operaciones sobre facturas aquí.
 
             // 2. Eliminar servicios relacionados
             await tx.ordenServicio.deleteMany({

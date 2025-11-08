@@ -113,6 +113,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+document.addEventListener('DOMContentLoaded', function () {
+    const checkbox = document.getElementById('mostrar-inactivos');
+    if (checkbox) {
+        checkbox.addEventListener('change', function() {
+            loadUsers();
+        });
+    }
+});
+
 // Función para cargar usuarios
 async function loadUsers() {
     console.log('Iniciando loadUsers()...');
@@ -139,7 +148,8 @@ async function loadUsers() {
         const mostrarInactivos = document.getElementById('mostrar-inactivos')?.checked || false;
         console.log('Mostrar inactivos:', mostrarInactivos);
         
-        const url = mostrarInactivos 
+        // Si se quiere mostrar inactivos, pedir todos al backend
+        const url = mostrarInactivos
             ? '/api/usuarios?mostrarInactivos=true'
             : '/api/usuarios';
         console.log('URL de la petición:', url);
@@ -158,6 +168,8 @@ async function loadUsers() {
 
         const usuarios = await response.json();
         console.log('Usuarios recibidos:', usuarios);
+        console.log('Primer usuario ejemplo:', usuarios[0]);
+        console.log('Campo activo del primer usuario:', usuarios[0]?.activo);
         mostrarUsuarios(usuarios);
     } catch (error) {
         console.error('Error detallado en loadUsers:', error);
@@ -173,17 +185,26 @@ function mostrarUsuarios(usuarios) {
         return;
     }
 
-    // Filtrar si hay un checkbox para mostrar inactivos
+    // Obtener estado del checkbox
     const mostrarInactivos = document.getElementById('mostrar-inactivos')?.checked || false;
-    const usuariosFiltrados = mostrarInactivos ? usuarios : usuarios.filter(usuario => usuario.activo);
+    
+    let usuariosFiltrados;
+    
+    if (mostrarInactivos) {
+        // Si está marcado "mostrar inactivos", mostrar TODOS los usuarios (activos e inactivos)
+        usuariosFiltrados = usuarios;
+    } else {
+        // Por defecto, mostrar solo usuarios activos
+        usuariosFiltrados = usuarios.filter(usuario => usuario.activo === true || usuario.activo === 1);
+    }
 
     tbody.innerHTML = usuariosFiltrados.map(usuario => `
-        <tr class="${usuario.activo ? '' : 'table-secondary'}">
+        <tr class="${usuario.activo === true ? '' : 'table-secondary'}">
             <td>${usuario.id}</td>
             <td>${usuario.nombre}</td>
             <td>${usuario.email}</td>
             <td>${formatearTipoUsuario(usuario.tipo)}</td>
-            <td>${usuario.activo ? 
+            <td>${usuario.activo === true ? 
                 '<span class="badge bg-success">Activo</span>' : 
                 '<span class="badge bg-secondary">Inactivo</span>'
             }</td>
@@ -191,7 +212,7 @@ function mostrarUsuarios(usuarios) {
                 <button class="btn btn-sm btn-primary" onclick="editarUsuario(${usuario.id})">
                     <i class="fas fa-edit"></i> Editar
                 </button>
-                ${usuario.activo ? 
+                ${usuario.activo === true ? 
                     `<button class="btn btn-sm btn-warning" onclick="desactivarUsuario(${usuario.id})">
                         <i class="fas fa-ban"></i> Desactivar
                     </button>` : 
@@ -614,31 +635,40 @@ async function reactivarUsuario(id) {
             return;
         }
 
+        console.log('Intentando reactivar usuario ID:', id);
         const response = await fetch(`/api/usuarios/${id}/reactivar`, {
             method: 'PATCH',
             headers: {
-                'Authorization': `Bearer ${token}`
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
             }
         });
 
+        console.log('Respuesta del servidor:', response.status, response.statusText);
+
         // Intentar obtener la respuesta JSON del servidor
-        let errorData = {};
+        let responseData = {};
         try {
-            errorData = await response.json();
+            const text = await response.text();
+            console.log('Respuesta del servidor (texto):', text);
+            if (text) {
+                responseData = JSON.parse(text);
+            }
         } catch (e) {
             console.warn('No se pudo parsear la respuesta como JSON:', e);
         }
         
         // Verificar si la respuesta no es exitosa
         if (!response.ok) {
-            console.error('Error del servidor al reactivar:', errorData);
-            throw new Error(errorData.message || 'Error al reactivar usuario');
+            console.error('Error del servidor al reactivar:', responseData);
+            const errorMessage = responseData.message || responseData.error || `Error ${response.status}: ${response.statusText}`;
+            throw new Error(errorMessage);
         }
 
-        mostrarAlerta('Usuario reactivado exitosamente', 'success');
+        mostrarAlerta(responseData.message || 'Usuario reactivado exitosamente', 'success');
         loadUsers();
     } catch (error) {
-        console.error('Error:', error);
+        console.error('Error completo al reactivar usuario:', error);
         mostrarAlerta('Error al reactivar usuario: ' + error.message, 'danger');
     }
 }
@@ -666,6 +696,7 @@ async function eliminarPermanentemente(id) {
             return;
         }
 
+        console.log('Intentando eliminar permanentemente usuario ID:', id);
         const response = await fetch(`/api/usuarios/${id}/permanente`, {
             method: 'DELETE',
             headers: {
@@ -675,10 +706,16 @@ async function eliminarPermanentemente(id) {
             body: JSON.stringify({ confirmacion: 'ELIMINAR_PERMANENTEMENTE' })
         });
 
+        console.log('Respuesta del servidor:', response.status, response.statusText);
+
         // Intentar obtener la respuesta JSON del servidor
         let responseData = {};
         try {
-            responseData = await response.json();
+            const text = await response.text();
+            console.log('Respuesta del servidor (texto):', text);
+            if (text) {
+                responseData = JSON.parse(text);
+            }
         } catch (e) {
             console.warn('No se pudo parsear la respuesta como JSON:', e);
         }
@@ -686,13 +723,14 @@ async function eliminarPermanentemente(id) {
         // Verificar si la respuesta no es exitosa
         if (!response.ok) {
             console.error('Error del servidor al eliminar permanentemente:', responseData);
-            throw new Error(responseData.message || 'Error al eliminar usuario permanentemente');
+            const errorMessage = responseData.message || responseData.error || responseData.details || `Error ${response.status}: ${response.statusText}`;
+            throw new Error(errorMessage);
         }
 
-        mostrarAlerta('Usuario eliminado permanentemente', 'success');
+        mostrarAlerta(responseData.message || 'Usuario eliminado permanentemente', 'success');
         loadUsers();
     } catch (error) {
-        console.error('Error:', error);
+        console.error('Error completo al eliminar permanentemente:', error);
         mostrarAlerta('Error al eliminar usuario permanentemente: ' + error.message, 'danger');
     }
 }

@@ -46,6 +46,7 @@ model Usuario {
   email         String      @unique
   contrasena    String
   tipoUsuario   TipoUsuario
+  activo        Boolean?    @default(true)
   cliente       Cliente?
   trabajador    Trabajador?
   notificaciones Notificacion[]

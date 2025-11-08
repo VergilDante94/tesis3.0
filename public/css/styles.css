@@ -11,10 +11,14 @@
     --text-main: #212529;
     --text-sidebar: #212529;
     --text-selected: #198754;  /* Color para texto seleccionado */
-    --bg-selected: #e9ecef;    /* Fondo para elementos seleccionados */
+    --bg-selected: #ffffff;    /* Fondo para elementos seleccionados */
     --header-bg: #198754;
     --transition-speed: 0.2s;
     --light-green: rgba(25, 135, 84, 0.1);
+    --primary-color: #198754;  /* Alias para primary-green */
+    --secondary-color: #6c757d;  /* Color secundario para texto */
+    --shadow-color: rgba(0, 0, 0, 0.1);  /* Color para sombras */
+    --bs-primary: #198754;  /* Variable Bootstrap primary */
 }
 
 /* Eliminar la transición general y aplicarla específicamente */
@@ -590,7 +594,7 @@ body.dark-mode .table {
 
 /* Aseguramos que los precios y duraciones sean legibles */
 .card-body p strong {
-    color: var(--bs-primary);
+    color: var(--primary-green);
 }
 
 /* Estilo para el botón de solicitar servicio */
@@ -629,7 +633,7 @@ body.dark-mode .table {
 
 /* Estilos para el modal */
 .modal-header {
-    background-color: var(--bs-primary);
+    background-color: var(--primary-green);
     color: white;
 }
 
@@ -1304,5 +1308,59 @@ label.required:after {
     .chart-area, .chart-pie {
         height: 250px;
     }
+}
+
+/* Estilos personalizados para el checkbox de mostrar usuarios inactivos */
+#mostrar-inactivos.form-check-input[type=checkbox] {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  margin-top: 0.25em;
+  vertical-align: middle;
+  background-color: #ffffff !important;
+  border: 2px solid #6c757d !important;
+  border-radius: 4px !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+/* Estado marcado - diseño más visible */
+#mostrar-inactivos.form-check-input[type=checkbox]:checked {
+  background-color: #198754 !important;
+  border-color: #198754 !important;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3.5' d='M6 10l3 3l6-6'/%3e%3c/svg%3e") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 14px 14px !important;
+}
+
+/* Estado hover */
+#mostrar-inactivos.form-check-input[type=checkbox]:hover:not(:checked) {
+  border-color: #198754 !important;
+  background-color: #f8f9fa !important;
+}
+
+#mostrar-inactivos.form-check-input[type=checkbox]:hover:checked {
+  background-color: #157347 !important;
+  border-color: #157347 !important;
+}
+
+/* Estado focus */
+#mostrar-inactivos.form-check-input[type=checkbox]:focus {
+  border-color: #198754 !important;
+  outline: 0 !important;
+  box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.25) !important;
+}
+
+/* Asegurar que los labels estén alineados */
+.form-check-inline label {
+  margin-left: 0.5rem;
+  cursor: pointer;
+  user-select: none;
 }
 

@@ -7,18 +7,25 @@ const usuarioController = {
     // Crear usuario (solo administradores)
     async crearUsuario(req, res) {
         try {
-            const { nombre, email, password, tipoUsuario, direccion, telefono, cargo, departamento } = req.body;
-            
+            const { nombre, email, password, contrasena, tipoUsuario, tipo, direccion, telefono, cargo, departamento } = req.body;
+            // Usar 'password' si existe, si no, usar 'contrasena' (del frontend o API)
+            const plainPassword = password || contrasena;
+            const tipoFinal = tipoUsuario || tipo;
+            if (!plainPassword) {
+                return res.status(400).json({ error: 'La contraseña es requerida' });
+            }
             // Encriptar contraseña
-            const hashedPassword = await bcrypt.hash(password, 10);
-            
-            // Crear usuario base
+            const hashedPassword = await bcrypt.hash(plainPassword, 10);
+            // Crear usuario base con los campos correctos según el schema
             const usuario = await prisma.usuario.create({
                 data: {
                     nombre,
                     email,
-                    password: hashedPassword,
-                    tipoUsuario
+                    contrasena: hashedPassword,
+                    tipo: tipoFinal,
+                    direccion,
+                    telefono,
+                    updatedAt: new Date()
                 }
             });
 
@@ -27,8 +34,8 @@ const usuarioController = {
                 await prisma.cliente.create({
                     data: {
                         usuarioId: usuario.id,
-                        direccion,
-                        telefono
+                        direccion: direccion || '',
+                        telefono: telefono || ''
                     }
                 });
             }
@@ -37,16 +44,30 @@ const usuarioController = {
                 await prisma.trabajador.create({
                     data: {
                         usuarioId: usuario.id,
-                        cargo,
-                        departamento
+                        posicion: cargo || '', // Cambiado de cargo a posicion
+                        departamento: departamento || ''
                     }
                 });
             }
 
-            res.status(201).json({ message: 'Usuario creado exitosamente', userId: usuario.id });
+            res.status(201).json({ 
+                message: 'Usuario creado exitosamente', 
+                userId: usuario.id 
+            });
         } catch (error) {
-            console.error('Error al crear usuario:', error);
-            res.status(500).json({ error: 'Error al crear usuario' });
+            console.error('Error detallado al crear usuario:', error);
+            
+            // Manejo específico de errores
+            if (error.code === 'P2002') {
+                return res.status(400).json({ 
+                    error: 'El email ya está registrado' 
+                });
+            }
+            
+            res.status(500).json({ 
+                error: 'Error al crear usuario',
+                details: error.message 
+            });
         }
     },
 
